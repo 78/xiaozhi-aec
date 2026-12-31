@@ -33,7 +33,7 @@ typedef enum {
 typedef struct {
     int sample_rate;  // Must be 16000 (0 defaults to 16000)
     xz_aec_mem_mode_t mem_mode;
-    float gain_floor_fe;  // Minimum residual gain during far-end echo (<= 0 uses default 0.0015f)
+    float gain_floor_fe;  // Minimum residual gain during far-end echo (<= 0 or NaN uses default 0.0015f; clamped to 1.0f)
     bool enable_cni;      // Inject lightweight comfort noise during heavy echo suppression
 } xz_aec_config_t;
 

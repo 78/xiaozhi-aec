@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <type_traits>
 
 #ifdef ESP_PLATFORM
 #include <esp_heap_caps.h>
@@ -926,13 +927,14 @@ void xz_aec_reset(xz_aec_t* st) {
 }
 
 xz_aec_t* xz_aec_create(const xz_aec_config_t* cfg) {
-    int mem_mode_raw = static_cast<int>(XZ_AEC_MEM_LEAN_SRAM);
+    using mem_mode_ut = std::underlying_type_t<xz_aec_mem_mode_t>;
+    mem_mode_ut mem_mode_raw = static_cast<mem_mode_ut>(XZ_AEC_MEM_LEAN_SRAM);
     if (cfg) {
         memcpy(&mem_mode_raw, &cfg->mem_mode, sizeof(mem_mode_raw));
     }
-    if (mem_mode_raw != static_cast<int>(XZ_AEC_MEM_LEAN_SRAM) &&
-        mem_mode_raw != static_cast<int>(XZ_AEC_MEM_ALL_SRAM) &&
-        mem_mode_raw != static_cast<int>(XZ_AEC_MEM_BALANCED))
+    if (mem_mode_raw != static_cast<mem_mode_ut>(XZ_AEC_MEM_LEAN_SRAM) &&
+        mem_mode_raw != static_cast<mem_mode_ut>(XZ_AEC_MEM_ALL_SRAM) &&
+        mem_mode_raw != static_cast<mem_mode_ut>(XZ_AEC_MEM_BALANCED))
         return nullptr;
     xz_aec_config_t local_cfg = cfg ? *cfg : xz_aec_default_config();
     if (local_cfg.sample_rate != 0 && local_cfg.sample_rate != 16000)
