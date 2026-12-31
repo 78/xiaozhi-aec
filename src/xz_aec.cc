@@ -108,12 +108,14 @@ static inline float fast_rsqrtf(float x) {
 static inline float fast_sqrtf(float x) { return x <= 1e-30f ? 0.0f : (x * fast_rsqrtf(x)); }
 
 static inline float lut_sigmoid(const float* __restrict__ lut, float x) {
-    if (x <= -8.0f)
-        return 0.00033535f;
+    if (!(x > -8.0f))
+        return (x == x) ? 0.00033535f : 0.5f;
     if (x >= 8.0f)
         return 0.99966465f;
     float pos = (x + 8.0f) * 16.0f;
     int idx = static_cast<int>(pos);
+    if (idx >= 256)
+        return lut[256];
     float frac = pos - static_cast<float>(idx);
     return lut[idx] + frac * (lut[idx + 1] - lut[idx]);
 }
@@ -653,11 +655,11 @@ static void constrain_s16_core(xz_aec_t* __restrict__ st, float mx, float& out_s
     int exp1 = 0, exp2 = 0;
     dl_irfft_s16_hp_run(st->rfft_s16, q, 0, &exp1);
     memset(q + kHop, 0, kHop * sizeof(int16_t));
-    int16_t max_q = 0;
+    int32_t max_q = 0;
     for (int i = 0; i < kHop; ++i) {
         int32_t a = q[i] < 0 ? -static_cast<int32_t>(q[i]) : static_cast<int32_t>(q[i]);
         if (a > max_q)
-            max_q = static_cast<int16_t>(a);
+            max_q = a;
     }
     int lshift = 0;
     if (max_q > 11000) {
@@ -665,11 +667,12 @@ static void constrain_s16_core(xz_aec_t* __restrict__ st, float mx, float& out_s
             q[i] = static_cast<int16_t>(q[i] >> 1);
         lshift = -1;
     } else if (max_q > 0) {
-        while ((static_cast<int32_t>(max_q) << (lshift + 1)) <= 11000 && lshift < 14)
+        while ((max_q << (lshift + 1)) <= 11000 && lshift < 14)
             ++lshift;
         if (lshift > 0) {
             for (int i = 0; i < kHop; ++i)
-                q[i] = static_cast<int16_t>(q[i] << lshift);
+                q[i] = static_cast<int16_t>(static_cast<uint32_t>(static_cast<int32_t>(q[i]))
+                                            << lshift);
         }
     }
     dl_rfft_s16_hp_run(st->rfft_s16, q, exp1 - lshift, &exp2);
@@ -923,6 +926,14 @@ void xz_aec_reset(xz_aec_t* st) {
 }
 
 xz_aec_t* xz_aec_create(const xz_aec_config_t* cfg) {
+    int mem_mode_raw = static_cast<int>(XZ_AEC_MEM_LEAN_SRAM);
+    if (cfg) {
+        memcpy(&mem_mode_raw, &cfg->mem_mode, sizeof(mem_mode_raw));
+    }
+    if (mem_mode_raw != static_cast<int>(XZ_AEC_MEM_LEAN_SRAM) &&
+        mem_mode_raw != static_cast<int>(XZ_AEC_MEM_ALL_SRAM) &&
+        mem_mode_raw != static_cast<int>(XZ_AEC_MEM_BALANCED))
+        return nullptr;
     xz_aec_config_t local_cfg = cfg ? *cfg : xz_aec_default_config();
     if (local_cfg.sample_rate != 0 && local_cfg.sample_rate != 16000)
         return nullptr;
@@ -933,7 +944,8 @@ xz_aec_t* xz_aec_create(const xz_aec_config_t* cfg) {
 
     st->mem_mode = local_cfg.mem_mode;
     st->enable_cni = local_cfg.enable_cni;
-    st->gain_floor_fe = local_cfg.gain_floor_fe > 0.0f ? local_cfg.gain_floor_fe : 0.0015f;
+    st->gain_floor_fe =
+        (local_cfg.gain_floor_fe > 0.0f) ? minf(local_cfg.gain_floor_fe, 1.0f) : 0.0015f;
 
 #ifdef ESP_PLATFORM
     st->rfft_s16 = dl_rfft_s16_init(kNfft, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);

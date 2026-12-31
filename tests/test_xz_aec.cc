@@ -83,6 +83,24 @@ void test_config_and_modes() {
     bad.sample_rate = 48000;
     CHECK(xz_aec_create(&bad) == nullptr, "48 kHz config should be rejected");
 
+    xz_aec_config_t bad_mode = xz_aec_default_config();
+    int invalid_mode_val = 99;
+    std::memcpy(&bad_mode.mem_mode, &invalid_mode_val, sizeof(invalid_mode_val));
+    CHECK(xz_aec_create(&bad_mode) == nullptr, "invalid mem_mode should be rejected");
+
+    for (float gf : {2.0f, static_cast<float>(NAN)}) {
+        xz_aec_config_t gf_cfg = xz_aec_default_config();
+        gf_cfg.gain_floor_fe = gf;
+        xz_aec_t* st_gf = xz_aec_create(&gf_cfg);
+        CHECK(st_gf != nullptr, "gain_floor_fe=%f should create safely", gf);
+        if (st_gf) {
+            std::vector<int16_t> sig(kHop, 1000), out(kHop, 0);
+            CHECK(xz_aec_process(st_gf, sig.data(), sig.data(), out.data()) == kHop,
+                  "gain_floor_fe=%f process failed", gf);
+            xz_aec_destroy(st_gf);
+        }
+    }
+
     xz_aec_config_t zero_sr = xz_aec_default_config();
     zero_sr.sample_rate = 0;
     xz_aec_t* st0 = xz_aec_create(&zero_sr);
