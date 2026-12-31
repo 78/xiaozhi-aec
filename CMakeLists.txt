@@ -11,7 +11,7 @@ if(ESP_PLATFORM)
     target_compile_options(${COMPONENT_LIB} PRIVATE -O3 -fno-math-errno -ffast-math)
 else()
     cmake_minimum_required(VERSION 3.16)
-    project(xiaozhi_aec VERSION 0.1.0 LANGUAGES CXX C)
+    project(xiaozhi_aec VERSION 0.1.1 LANGUAGES CXX C)
 
     add_library(xiaozhi_aec STATIC ${XZ_AEC_SRCS})
     target_include_directories(xiaozhi_aec PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

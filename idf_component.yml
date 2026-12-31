@@ -1,4 +1,4 @@
-version: "0.1.0"
+version: "0.1.1"
 description: "Lightweight open-source hybrid neural Acoustic Echo Cancellation (AEC) engine for ESP32-S3/P4 and portable hosts"
 url: "https://github.com/78/xiaozhi-aec"
 repository: "https://github.com/78/xiaozhi-aec"
